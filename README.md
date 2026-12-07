@@ -53,13 +53,29 @@ a aba do Contador Online.
 
 ```bash
 npm install
-npm test           # testes unitários (leitura das guias reais, regras, relatório)
-npm run test:e2e   # Chrome real + extensão + site SIMULADO (tests/mock-site), sem acesso à internet
+npm test                 # testes unitários (leitura das guias reais, regras, relatório)
+npm run test:e2e         # Chrome com janela + extensão + site SIMULADO, sem acesso à internet
+npm run test:e2e:linux   # o mesmo, em Linux sem tela (usa xvfb-run)
 ```
 
 O teste ponta a ponta bloqueia toda saída de rede: o domínio do Contador Online é respondido por
-`tests/mock-site/obrigacoes.html`, que reproduz os seletores e comportamentos observados no site real (dez/2026).
+`tests/mock-site/obrigacoes.html`, que reproduz os comportamentos observados no site real (dez/2026):
+lista de empresas que chega depois do formulário, campo vazio que lista todas as empresas, lista de usuários
+recarregada, datas gravadas só no evento `focusout`, confirmação "Sim/Não" e alerta de sucesso.
+Ele roda com o **foco fora da página do site** (como quando o painel lateral está em uso), porque é assim
+que os problemas de foco aparecem. Precisa de Chrome com janela: o Chrome comum não carrega extensão por
+linha de comando, então use Chrome for Testing/Chromium e informe o caminho em `CHROME_PATH` se necessário.
 Capturas de tela e o CSV gerado ficam em `tests/saida/`.
+
+### Comportamentos do site que a extensão trata
+
+- **Foco**: durante o uso o foco fica no painel lateral, e aí `focus()`/`blur()` não disparam eventos na
+  página. O site só grava as datas no `focusout`, então a extensão dispara entrada e saída de cada campo
+  explicitamente e, antes de confirmar, reconfirma descrição, datas e valor com o que está na tela (inclusive
+  correções feitas à mão). Se o site ainda acusar data vazia, a extensão reconfirma e tenta uma segunda vez.
+- **Empresas**: a lista chega ~0,7 s depois do formulário; a busca é repetida até ela carregar e só aceita
+  sugestões que contêm o apelido.
+- **Usuários**: a lista é recarregada logo após escolher o departamento; a escolha é feita depois que ela estabiliza.
 
 ## Limitações conhecidas
 

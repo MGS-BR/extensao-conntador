@@ -56,28 +56,39 @@
     const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, valor);
   }
+  // IMPORTANTE: durante o uso o foco fica no painel lateral, e aí el.focus()/el.blur() NÃO disparam
+  // eventos na página. O site só grava as datas no evento "focusout" (confirmado no site real em
+  // dez/2026), então a entrada e a saída do campo são disparadas explicitamente.
+  function entrarNoCampo(el) {
+    el.dispatchEvent(new FocusEvent('focus'));
+    el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  }
+  function sairDoCampo(el) {
+    el.dispatchEvent(new FocusEvent('blur'));
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  }
   function digitarTexto(el, valor) {
-    el.focus();
+    entrarNoCampo(el);
     definirValorNativo(el, valor);
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
-    el.blur();
+    sairDoCampo(el);
   }
   async function digitarMascara(el, valor) {
     // campos de data com jQuery Mask (formato "__/__/____" e "__/____")
-    el.focus();
+    entrarNoCampo(el);
     await sleep(80);
     definirValorNativo(el, valor);
     el.dispatchEvent(new Event('input', { bubbles: true }));
     await sleep(80);
+    sairDoCampo(el);
     el.dispatchEvent(new Event('change', { bubbles: true }));
-    el.blur();
     await sleep(80);
     return el.value;
   }
   async function digitarMoeda(el, digitos) {
     // campo com ng2-currency-mask: só aceita a digitação tecla a tecla
-    el.focus();
+    entrarNoCampo(el);
     definirValorNativo(el, '');
     el.dispatchEvent(new Event('input', { bubbles: true }));
     for (const ch of digitos) {
@@ -87,8 +98,7 @@
       el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: ch, keyCode: codigo }));
       await sleep(20);
     }
-    el.blur();
-    el.dispatchEvent(new Event('blur', { bubbles: true }));
+    sairDoCampo(el);
     await sleep(80);
     return el.value;
   }
@@ -283,21 +293,53 @@
     return sim ? { modal, sim } : null;
   }
 
+  /** Reconfirma para o site os campos de texto/data/valor com o que está na tela
+   *  (também cobre correções feitas à mão pelo usuário na aprovação manual). */
+  async function sincronizarCampos() {
+    for (const sel of [SEL.descricao, SEL.competencia, SEL.vencimento]) {
+      const el = $(sel);
+      if (!el || !el.value) continue;
+      entrarNoCampo(el);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      sairDoCampo(el);
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const valor = $(SEL.valor);
+    if (valor?.value) { entrarNoCampo(valor); sairDoCampo(valor); }
+    await sleep(150);
+  }
+
+  const RE_ERRO_DATAS = /Data de Compet[eê]ncia|Data de Apura|data de vencimento/i;
+
   async function enviar() {
     const campos = lerCampos();
     const falta = faltando(campos);
     if (falta.length) return { sucesso: false, status: 'erro', mensagem: `Campos obrigatórios vazios: ${falta.join(', ')}.`, campos };
 
-    const jaExistiam = new Set(alertas().map((a) => a.el));
-    const novoAlerta = () => alertas().find((a) => !jaExistiam.has(a.el) && a.texto);
-    $(SEL.confirmar).click();
-
-    // 1) o site pede confirmação (ou recusa direto com um alerta de erro)
-    const etapa1 = await esperar(() => modalConfirmacao() || novoAlerta(), 15000);
-    if (!etapa1) return { sucesso: false, status: 'erro', mensagem: 'O site não abriu a confirmação de envio.', campos };
+    let etapa1 = null;
+    let erroAnterior = null;
+    for (let tentativa = 1; tentativa <= 2; tentativa++) {
+      await sincronizarCampos();
+      const jaExistiam = new Map(alertas().map((a) => [a.el, a.texto]));
+      const novoAlerta = () => alertas().find((a) => a.texto && jaExistiam.get(a.el) !== a.texto);
+      $(SEL.confirmar).click();
+      // 1) o site pede confirmação (ou recusa direto com um alerta de erro)
+      etapa1 = await esperar(() => modalConfirmacao() || novoAlerta(), erroAnterior ? 6000 : 15000);
+      if (!etapa1 && erroAnterior) etapa1 = erroAnterior; // o site repetiu o mesmo erro no mesmo alerta
+      if (!etapa1) return { sucesso: false, status: 'erro', mensagem: 'O site não abriu a confirmação de envio.', campos };
+      // se o site não registrou as datas, reconfirma os campos e tenta mais uma vez
+      if (!etapa1.sim && !etapa1.sucesso && RE_ERRO_DATAS.test(etapa1.texto) && tentativa === 1) {
+        erroAnterior = etapa1;
+        await sleep(500);
+        continue;
+      }
+      break;
+    }
     if (!etapa1.sim) {
       return { sucesso: etapa1.sucesso, status: etapa1.sucesso ? 'enviado' : 'erro', mensagem: etapa1.texto, campos };
     }
+    const jaExistiam = new Set(alertas().map((a) => a.el));
+    const novoAlerta = () => alertas().find((a) => !jaExistiam.has(a.el) && a.texto);
     const emailsCopia = (etapa1.modal.innerText.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || []).length;
     etapa1.sim.click();
 

@@ -60,10 +60,15 @@ async function abaDoSite() {
 
 async function falarCom(tabId, tipo, dados = {}) {
   let resposta;
-  try {
-    resposta = await chrome.tabs.sendMessage(tabId, { tipo, dados });
-  } catch (_) {
-    throw new Error('A página do Contador Online não respondeu. Recarregue a aba (F5) e tente de novo.');
+  // a página pode ainda estar carregando (o script da extensão entra no fim do carregamento)
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      resposta = await chrome.tabs.sendMessage(tabId, { tipo, dados });
+      break;
+    } catch (_) {
+      if (tentativa >= 10) throw new Error('A página do Contador Online não respondeu. Recarregue a aba (F5) e tente de novo.');
+      await sleep(500);
+    }
   }
   if (!resposta?.ok) throw new Error(resposta?.erro || 'Falha de comunicação com a página.');
   return resposta;

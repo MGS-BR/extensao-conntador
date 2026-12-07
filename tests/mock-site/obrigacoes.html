@@ -51,6 +51,7 @@ const EMPRESAS = [
   'DUPLO | DUPLO A LTDA',
   'DUPLO | DUPLO B LTDA',
   'FALHA | EMPRESA QUE O SERVIDOR RECUSA LTDA',
+  'PERDE | EMPRESA QUE PERDE AS DATAS UMA VEZ LTDA',
 ];
 window.__envios = [];
 const $ = (id) => document.getElementById(id);
@@ -110,9 +111,13 @@ $('file0').addEventListener('change', () => {
   $('nomeArquivo').textContent = $('file0').files[0] ? 'C:\\fakepath\\' + $('file0').files[0].name : '';
 });
 
-// máscara de datas: na saída do campo, valor fora do formato é apagado (jQuery Mask)
+// máscara de datas: na saída do campo, valor fora do formato é apagado (jQuery Mask).
+// Como no site real, o valor da data só é GRAVADO no evento "focusout": preencher o campo sem
+// sair dele deixa a data visível na tela, mas o site recusa o envio.
+const modeloData = { dataCompetencia0: '', dataVencimento0: '' };
 for (const [id, re] of [['dataCompetencia0', /^\d{2}\/\d{4}$/], ['dataVencimento0', /^\d{2}\/\d{2}\/\d{4}$/]]) {
   $(id).addEventListener('blur', () => { if (!re.test($(id).value)) $(id).value = ''; });
+  $(id).addEventListener('focusout', () => { modeloData[id] = re.test($(id).value) ? $(id).value : ''; });
 }
 
 // máscara monetária: só aceita teclas (ng2-currency-mask); valor colado direto é descartado
@@ -138,11 +143,19 @@ function alerta(classe, texto) {
 
 $('btnConfirmar').addEventListener('click', () => {
   const u = $('usuarios');
-  if (!empresaEscolhida || $('departamento0').selectedIndex < 1 || u.selectedIndex < 1 || !$('file0').files[0]
-      || !$('descricao0').value || !$('dataVencimento0').value) {
-    alerta('alert-danger', 'Preencha os campos obrigatórios.');
-    return;
+  const erros = [];
+  // simula o site "perdendo" as datas na primeira tentativa (testa a recuperação da extensão)
+  if (empresaEscolhida && empresaEscolhida.startsWith('PERDE') && !sessionStorage.getItem('perdeu')) {
+    sessionStorage.setItem('perdeu', '1');
+    modeloData.dataCompetencia0 = '';
+    modeloData.dataVencimento0 = '';
   }
+  if (!modeloData.dataCompetencia0) erros.push('Obrigação 1: Preencha o campo Data de Competência ou Data de Apuração.');
+  if (!modeloData.dataVencimento0) erros.push('Obrigação 1: O campo data de vencimento é obrigatório.');
+  if (!empresaEscolhida || $('departamento0').selectedIndex < 1 || u.selectedIndex < 1 || !$('file0').files[0] || !$('descricao0').value) {
+    erros.push('Preencha os campos obrigatórios.');
+  }
+  if (erros.length) { alerta('alert-danger', erros.join(' ')); return; }
   const modal = document.createElement('div');
   modal.className = 'modal-content';
   modal.innerHTML = '<div class="modal-header text-center">Obrigacao 1</div><p>Será encaminhado um e-mail de inclusão.</p><p>Deseja confirmar o envio ?</p><p>cliente@exemplo.com</p><button class="btn btn-primary">Sim</button> <button class="btn btn-danger">Não</button>';
@@ -155,7 +168,7 @@ $('btnConfirmar').addEventListener('click', () => {
     let soma = 0; for (const b of bytes) soma = (soma + b) % 1000000007;
     const registro = {
       empresa: empresaEscolhida, departamento: $('departamento0').value, usuario: u.value, tipo: $('tipo').value,
-      descricao: $('descricao0').value, competencia: $('dataCompetencia0').value, vencimento: $('dataVencimento0').value,
+      descricao: $('descricao0').value, competencia: modeloData.dataCompetencia0, vencimento: modeloData.dataVencimento0,
       valor: $('valor0').value, arquivo: f.name, tamanho: f.size, soma,
     };
     setTimeout(() => {
