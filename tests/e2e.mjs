@@ -26,6 +26,9 @@ const ARQUIVOS = {
   'SEMAPELIDO.pdf': b64('PGDAS ROMERO.pdf'),       // nome fora do padrão -> bloqueia
   'DAS FALHA.pdf': b64('PGDAS ROMERO.pdf'),        // servidor recusa -> erro
   'DAS PERDE.pdf': b64('PGDAS ROMERO.pdf'),        // site perde as datas 1x -> extensão reconfirma e envia
+  'DAS 12.pdf': b64('PGDAS ROMERO.pdf'),           // "12 " lista 112 e 212: nenhuma é a 12 -> bloqueia
+  'DAS 2.pdf': b64('PGDAS ROMERO.pdf'),            // buscado logo após "126 ", cuja lista antiga também contém "2":
+                                                   // precisa achar a empresa 2 (bloqueia só pelo CNPJ diferente)
   'LEIAME.txt': Buffer.from('não é pdf').toString('base64'), // ignorado
 };
 
@@ -117,8 +120,14 @@ try {
   const itens = await painel.$$eval('#lista-arquivos .item', (ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ')));
   for (const i of itens) console.log('  -', i);
   // regressão: a lista de empresas do site chega depois do formulário; nenhum apelido válido pode sumir
-  assert.deepEqual(itens.filter((t) => /não encontrado no Contador Online/.test(t)).map((t) => t.split(' ')[0] + ' ' + t.split(' ')[1]), ['DAS CLIENTEX.pdf']);
-  assert.match(resumo, /9 PDF\(s\): 5 pronto\(s\), 0 para revisar, 4 não serão enviados/);
+  assert.deepEqual(itens.filter((t) => /não encontrado no Contador Online/.test(t)).map((t) => t.split(' ')[0] + ' ' + t.split(' ')[1]), ['DAS 12.pdf', 'DAS CLIENTEX.pdf']);
+  assert.match(resumo, /11 PDF\(s\): 5 pronto\(s\), 0 para revisar, 6 não serão enviados/);
+  assert.ok(itens.some((t) => /DAS 2\.pdf.*não é da empresa 2 \| 99\.888\.777 EMPRESA DOIS LTDA/.test(t)), 'empresa 2 encontrada mesmo com a lista antiga de 126 na tela');
+  assert.ok(itens.some((t) => /DAS 12\.pdf.*Apelido "12" não encontrado/.test(t)), 'apelido 12 não escolhe 112 nem 212');
+  const buscas = await site.evaluate(() => JSON.parse(sessionStorage.getItem('buscas') || '[]'));
+  const buscasApelido = buscas.filter((b) => !['a', '1'].includes(b));
+  assert.ok(buscasApelido.length > 0 && buscasApelido.every((b) => b.endsWith(' ')), `apelidos digitados com espaço no fim: ${JSON.stringify(buscasApelido)}`);
+  assert.ok(buscasApelido.includes('ROMERO ') && buscasApelido.includes('12 ') && buscasApelido.includes('2 '));
   assert.ok(itens.some((t) => /DAS 126\.pdf.*CNPJ\/CPF da guia \(24\.914\.415\/0001-39\) não é da empresa/.test(t)), 'CNPJ divergente bloqueado');
   assert.ok(itens.some((t) => /DAS CLIENTEX\.pdf.*não encontrado no Contador Online/.test(t)));
   assert.ok(itens.some((t) => /DAS DUPLO\.pdf.*2 empresas/.test(t)));
@@ -177,7 +186,7 @@ try {
   console.log('Relatório:', cards.join(' | '));
   assert.equal(await relPage.textContent('#n-enviadas'), '4');
   assert.equal(await relPage.textContent('#n-erros'), '1');
-  assert.equal(await relPage.textContent('#n-nao'), '4');
+  assert.equal(await relPage.textContent('#n-nao'), '6');
   assert.equal(await relPage.textContent('#v-enviado'), 'R$ 3.256,11');
   const atencao = await relPage.$$eval('#atencao li', (ls) => ls.map((l) => l.textContent));
   for (const a of atencao) console.log('  !', a);
@@ -198,7 +207,7 @@ try {
   await relPage.click('#btn-csv');
   const csv = fs.readFileSync(await (await dl).path(), 'utf8');
   assert.ok(csv.startsWith('﻿Arquivo;Apelido;Empresa'));
-  assert.equal(csv.trim().split('\r\n').length, 10, 'cabeçalho + 9 PDFs');
+  assert.equal(csv.trim().split('\r\n').length, 12, 'cabeçalho + 11 PDFs');
   fs.writeFileSync(path.join(SAIDA, 'relatorio.csv'), csv);
 
   // ---- segunda rodada: reenvio do mesmo arquivo é barrado no automático
@@ -209,7 +218,7 @@ try {
   console.log('Reconferência:', resumo2);
   // console.log('historico:', JSON.stringify(await painel.evaluate(async () => (await chrome.storage.local.get('historico')).historico)));
   // console.log('modificados:', JSON.stringify(await painel.evaluate(async () => { const r = await navigator.storage.getDirectory(); const d = await r.getDirectoryHandle('guias'); const o = {}; for await (const e of d.values()) { const f = await e.getFile(); o[e.name] = f.lastModified; } return o; })));
-  assert.match(resumo2, /1 pronto\(s\), 4 para revisar/, 'os já enviados viram pendência de duplicidade');
+  assert.match(resumo2, /1 pronto\(s\), 4 para revisar, 6 não serão enviados/, 'os já enviados viram pendência de duplicidade');
 
   // ---- modo manual: OK (falha do servidor), OK (envia), Pular, Parar
   await painel.check('input[name=aprovacao][value=manual]');

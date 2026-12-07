@@ -137,19 +137,39 @@
     const contem = (s) => { const t = norm(s.textContent); return t.includes(alvo) || semPontuacao(t).includes(semPontuacao(alvo)); };
     return [...lista.children].every(contem) ? lista : null;
   }
+  /** Só aceita uma lista desenhada DEPOIS de digitar o termo. A lista da busca anterior continua na
+   *  tela até a nova chegar e pode passar no teste de conteúdo (ex.: "12 " lista 112 e 212, que
+   *  também contêm "1"). O observador é ligado antes de digitar porque o site pode responder na hora
+   *  (resultado em cache). */
   async function tentarBusca(el, termo) {
     digitarBusca(el, '');
     await sleep(60);
-    digitarBusca(el, termo);
-    return esperar(() => listaDoTermo(termo), 700, 50);
+    let redesenhou = false;
+    const obs = new MutationObserver(() => { redesenhou = true; });
+    const caixas = document.querySelectorAll(SEL.sugestoes);
+    for (const c of caixas) {
+      obs.observe(c, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+    }
+    if (!caixas.length) obs.observe(document.body, { childList: true }); // caixa ainda não criada pelo site
+    try {
+      digitarBusca(el, termo);
+      return await esperar(() => (redesenhou ? listaDoTermo(termo) : null), 700, 50);
+    } finally {
+      obs.disconnect();
+    }
   }
+  /** O apelido é digitado com um ESPAÇO no fim ("ROMERO ", "136 "): no site isso marca o fim do
+   *  apelido e reduz a lista (medido: "12" lista 8 empresas, "12 " lista 2). O espaço não garante
+   *  sozinho a empresa certa ("12 " ainda traz 112 e 212), por isso a escolha final continua
+   *  exigindo apelido idêntico. */
   async function buscarSugestoes(termo, prazo = 12000) {
     const el = $(SEL.empresa);
     if (!el) throw erro('Campo Empresa não encontrado.');
     el.focus();
+    const busca = `${limpar(termo)} `;
     const fim = Date.now() + prazo;
     while (Date.now() < fim) {
-      const lista = await tentarBusca(el, termo);
+      const lista = await tentarBusca(el, busca);
       if (lista) { listaEmpresasCarregada = true; return [...lista.children].map((s) => limpar(s.textContent)); }
       if (listaEmpresasCarregada) break; // lista do site já carregada: o apelido realmente não existe
       // sonda: se uma busca ampla responder, a lista já chegou e a próxima tentativa é a definitiva

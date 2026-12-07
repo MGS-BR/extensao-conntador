@@ -52,6 +52,9 @@ const EMPRESAS = [
   'DUPLO | DUPLO B LTDA',
   'FALHA | EMPRESA QUE O SERVIDOR RECUSA LTDA',
   'PERDE | EMPRESA QUE PERDE AS DATAS UMA VEZ LTDA',
+  '112 | 11.222.333 EMPRESA CENTO E DOZE LTDA',
+  '212 | 22.333.444 EMPRESA DUZENTOS E DOZE LTDA',
+  '2 | 99.888.777 EMPRESA DOIS LTDA',
 ];
 window.__envios = [];
 const $ = (id) => document.getElementById(id);
@@ -66,12 +69,15 @@ const lista = document.createElement('div');
 lista.className = 'autocomplete-suggestions';
 document.body.append(lista);
 let lastVal = '';
+let timer = null;
 $('obrig0').addEventListener('keyup', () => {
   const val = $('obrig0').value;
   // como no site real: campo vazio também busca (lista todas) e a lista antiga fica até a nova chegar
   if (val === lastVal) return;
   lastVal = val;
-  setTimeout(() => {
+  clearTimeout(timer); // o plugin cancela a busca anterior ainda não respondida
+  if (val) sessionStorage.setItem('buscas', JSON.stringify([...JSON.parse(sessionStorage.getItem('buscas') || '[]'), val]));
+  timer = setTimeout(() => {
     const termo = val.toLowerCase();
     const dados = empresasCarregadas ? EMPRESAS.filter((x) => x.toLowerCase().includes(termo)) : [];
     lista.replaceChildren();

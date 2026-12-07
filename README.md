@@ -73,8 +73,10 @@ Capturas de tela e o CSV gerado ficam em `tests/saida/`.
   página. O site só grava as datas no `focusout`, então a extensão dispara entrada e saída de cada campo
   explicitamente e, antes de confirmar, reconfirma descrição, datas e valor com o que está na tela (inclusive
   correções feitas à mão). Se o site ainda acusar data vazia, a extensão reconfirma e tenta uma segunda vez.
-- **Empresas**: a lista chega ~0,7 s depois do formulário; a busca é repetida até ela carregar e só aceita
-  sugestões que contêm o apelido.
+- **Empresas**: o apelido é digitado com um espaço no fim ("ROMERO ", "136 "), o que reduz a lista do site
+  ("12" lista 8 empresas, "12 " lista 2). A lista chega ~0,7 s depois do formulário, então a busca é repetida
+  até ela carregar; só vale a lista desenhada depois da digitação e cujas sugestões contêm o apelido. A escolha
+  final exige apelido **idêntico** ("51 " lista 151 e 51 → escolhe 51; "12 " lista 112 e 212 → não encontrado).
 - **Usuários**: a lista é recarregada logo após escolher o departamento; a escolha é feita depois que ela estabiliza.
 
 ## Limitações conhecidas
