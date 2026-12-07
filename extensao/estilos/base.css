@@ -1,0 +1,66 @@
+:root {
+  --azul: #1d4ed8;
+  --azul-escuro: #1e3a8a;
+  --verde: #15803d;
+  --verde-claro: #dcfce7;
+  --amarelo: #92400e;
+  --amarelo-claro: #fef3c7;
+  --vermelho: #b91c1c;
+  --vermelho-claro: #fee2e2;
+  --cinza: #6b7280;
+  --cinza-claro: #f3f4f6;
+  --borda: #d1d5db;
+  --texto: #111827;
+  --fundo: #f8fafc;
+  --raio: 10px;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 14px/1.45 system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  color: var(--texto);
+  background: var(--fundo);
+}
+
+h1, h2, h3 { line-height: 1.25; margin: 0; }
+code { font-size: 12px; background: var(--cinza-claro); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
+
+button {
+  font: inherit;
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--azul);
+  color: #fff;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--azul-escuro); }
+button:disabled { background: #9ca3af; cursor: not-allowed; }
+button.sec { background: #fff; color: var(--texto); border-color: var(--borda); }
+button.sec:hover:not(:disabled) { background: var(--cinza-claro); }
+button.perigo { background: #fff; color: var(--vermelho); border-color: #fecaca; }
+button.perigo:hover:not(:disabled) { background: var(--vermelho-claro); }
+button.link { background: none; color: var(--azul); padding: 4px 0; min-height: 0; text-decoration: underline; }
+button.link:hover { background: none; color: var(--azul-escuro); }
+:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+
+.chip {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.chip.ok { background: var(--verde-claro); color: var(--verde); }
+.chip.aviso { background: var(--amarelo-claro); color: var(--amarelo); }
+.chip.erro { background: var(--vermelho-claro); color: var(--vermelho); }
+.chip.neutro { background: var(--cinza-claro); color: #374151; }
+
+.erro { color: var(--vermelho); }
+.dica { color: var(--cinza); font-size: 12px; margin: 6px 0 0; }
+.forte { font-weight: 600; }

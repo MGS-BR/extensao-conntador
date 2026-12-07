@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Contador Online (simulado para testes)</title>
+<style>
+  body{font-family:Arial;margin:20px}
+  .autocomplete-suggestions{position:absolute;background:#fff;border:1px solid #ccc;display:none}
+  .autocomplete-suggestion{padding:3px 6px;cursor:pointer}
+  .modal-content{position:fixed;top:60px;left:30%;background:#fff;border:2px solid #333;padding:16px}
+  .alert-success{background:#dfd}.alert-danger{background:#fdd}
+</style>
+</head>
+<body>
+<!-- Simulação do formulário "Cadastro de Obrigações" do Contador Online, com os mesmos
+     seletores e comportamentos observados no site real em dez/2026. Usado só nos testes. -->
+<app-alert><div class="alertas"></div></app-alert>
+<h2>Cadastro de Obrigações</h2>
+<div>
+  <label>Empresa *</label><input id="obrig0" placeholder="Selecione uma Empresa" autocomplete="off">
+  <label>Departamento(s) *</label>
+  <select id="departamento0" disabled>
+    <option>Selecione um Departamento</option>
+    <option>G5 / Depto. Fiscal</option><option>Gescon / Depto. Financeiro</option>
+    <option>JR / Depto Fiscal</option><option>Contábil / Depto. Contábil</option><option>Folha / Depto. Pessoal</option>
+  </select>
+  <label>Usuário(s) *</label><select id="usuarios" disabled><option>Selecione um usuário</option></select>
+  <div><span><span>Selecionar arquivo</span><input type="file" id="file0" name="file0"></span></div>
+  <div><span id="nomeArquivo"></span></div>
+</div>
+<div>
+  <select id="tipo">
+    <option>Contribuição Sindical</option><option>DAE eSocial</option><option>DAS</option><option>FGTS GRRF</option>
+    <option>FGTS Manual</option><option>GNRE</option><option>ISS</option><option>ISS - SP</option><option selected>Manual</option>
+    <option>Multas</option><option>Parcelamento</option><option>TFA</option><option>TFE</option>
+  </select>
+  <input id="descricao0" maxlength="150" type="text">
+  <input id="dataCompetencia0" type="text" format="raw">
+  <input id="dataVencimento0" type="text" format="raw">
+  <input id="valor0" maxlength="13" type="text">
+</div>
+<div id="emails"></div>
+<button id="btnConfirmar" type="submit">Confirmar</button>
+
+<script>
+const EMPRESAS = [
+  'ROMERO | ROMERO S NASCIMENTO CON CONT LTDA',
+  '126 | 41.043.505 VAGNER REGINALDO DOS SANTOS',
+  '1260 | 45.039.961 SILVIO RICARDO DE MORAIS',
+  'CELIA | CELIA MARIA COMERCIO LTDA',
+  'DUPLO | DUPLO A LTDA',
+  'DUPLO | DUPLO B LTDA',
+  'FALHA | EMPRESA QUE O SERVIDOR RECUSA LTDA',
+];
+window.__envios = [];
+const $ = (id) => document.getElementById(id);
+let empresaEscolhida = null;
+
+// autocomplete (comportamento do plugin usado no site: keyup filtra, mousedown escolhe)
+const lista = document.createElement('div');
+lista.className = 'autocomplete-suggestions';
+document.body.append(lista);
+$('obrig0').addEventListener('keyup', () => {
+  const termo = $('obrig0').value.toLowerCase();
+  lista.replaceChildren();
+  if (!termo) { lista.style.display = 'none'; return; }
+  for (const e of EMPRESAS.filter((x) => x.toLowerCase().includes(termo))) {
+    const d = document.createElement('div');
+    d.className = 'autocomplete-suggestion obrig0';
+    d.textContent = '                    ' + e;
+    lista.append(d);
+  }
+  lista.style.display = lista.children.length ? 'block' : 'none';
+});
+lista.addEventListener('mousedown', (ev) => {
+  const s = ev.target.closest('.autocomplete-suggestion');
+  if (!s) return;
+  empresaEscolhida = s.textContent.trim();
+  $('obrig0').value = empresaEscolhida;
+  lista.style.display = 'none';
+  setTimeout(() => {
+    $('departamento0').disabled = false;
+    $('emails').innerHTML = '<label><input type="checkbox" checked> cliente@exemplo.com</label>';
+  }, 200);
+});
+
+// usuários: carregam em duas etapas, como no site (a segunda recria as opções e zera a escolha)
+$('departamento0').addEventListener('change', () => {
+  const u = $('usuarios');
+  const preencher = (nomes) => {
+    u.replaceChildren(new Option('Selecione um usuário'));
+    for (const n of nomes) u.append(new Option(n));
+  };
+  setTimeout(() => { u.disabled = false; preencher(['USUARIO A', 'USUARIO B']); }, 150);
+  setTimeout(() => preencher(['USUARIO A', 'USUARIO B', 'USUARIO C', 'USUARIO D']), 700);
+});
+
+$('file0').addEventListener('change', () => {
+  $('nomeArquivo').textContent = $('file0').files[0] ? 'C:\\fakepath\\' + $('file0').files[0].name : '';
+});
+
+// máscara de datas: na saída do campo, valor fora do formato é apagado (jQuery Mask)
+for (const [id, re] of [['dataCompetencia0', /^\d{2}\/\d{4}$/], ['dataVencimento0', /^\d{2}\/\d{2}\/\d{4}$/]]) {
+  $(id).addEventListener('blur', () => { if (!re.test($(id).value)) $(id).value = ''; });
+}
+
+// máscara monetária: só aceita teclas (ng2-currency-mask); valor colado direto é descartado
+let centavos = '';
+const formatar = () => {
+  if (!centavos) return '';
+  const n = Number(centavos) / 100;
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+$('valor0').addEventListener('keypress', (ev) => {
+  ev.preventDefault();
+  if (/\d/.test(ev.key)) { centavos = (centavos + ev.key).replace(/^0+/, ''); $('valor0').value = formatar(); }
+});
+$('valor0').addEventListener('input', () => { if ($('valor0').value !== formatar()) { centavos = ''; $('valor0').value = ''; } });
+
+function alerta(classe, texto) {
+  const a = document.createElement('div');
+  a.className = 'alert alert-dismissable ' + classe;
+  a.innerHTML = '<button class="close">×</button><ul><li><span></span></li></ul>';
+  a.querySelector('span').textContent = texto;
+  document.querySelector('.alertas').replaceChildren(a);
+}
+
+$('btnConfirmar').addEventListener('click', () => {
+  const u = $('usuarios');
+  if (!empresaEscolhida || $('departamento0').selectedIndex < 1 || u.selectedIndex < 1 || !$('file0').files[0]
+      || !$('descricao0').value || !$('dataVencimento0').value) {
+    alerta('alert-danger', 'Preencha os campos obrigatórios.');
+    return;
+  }
+  const modal = document.createElement('div');
+  modal.className = 'modal-content';
+  modal.innerHTML = '<div class="modal-header text-center">Obrigacao 1</div><p>Será encaminhado um e-mail de inclusão.</p><p>Deseja confirmar o envio ?</p><p>cliente@exemplo.com</p><button class="btn btn-primary">Sim</button> <button class="btn btn-danger">Não</button>';
+  document.body.append(modal);
+  modal.querySelector('.btn-danger').onclick = () => modal.remove();
+  modal.querySelector('.btn-primary').onclick = async () => {
+    modal.remove();
+    const f = $('file0').files[0];
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    let soma = 0; for (const b of bytes) soma = (soma + b) % 1000000007;
+    const registro = {
+      empresa: empresaEscolhida, departamento: $('departamento0').value, usuario: u.value, tipo: $('tipo').value,
+      descricao: $('descricao0').value, competencia: $('dataCompetencia0').value, vencimento: $('dataVencimento0').value,
+      valor: $('valor0').value, arquivo: f.name, tamanho: f.size, soma,
+    };
+    setTimeout(() => {
+      if (empresaEscolhida.startsWith('FALHA')) { alerta('alert-danger', 'Erro ao enviar o arquivo. Tente novamente.'); return; }
+      window.__envios.push(registro);
+      sessionStorage.setItem('envios', JSON.stringify([...JSON.parse(sessionStorage.getItem('envios') || '[]'), registro]));
+      alerta('alert-success', 'Arquivo enviado com sucesso');
+    }, 400);
+  };
+});
+</script>
+</body>
+</html>

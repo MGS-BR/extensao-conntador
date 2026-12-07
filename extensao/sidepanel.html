@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Envio de guias – Contador Online</title>
+  <link rel="stylesheet" href="estilos/base.css">
+  <link rel="stylesheet" href="estilos/painel.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Envio de guias</h1>
+    <p class="sub">Contador Online · Cadastro de Obrigações</p>
+  </header>
+
+  <main>
+    <section class="cartao" aria-labelledby="t-site">
+      <h2 id="t-site">1. Contador Online</h2>
+      <p id="site-status" class="status" role="status">Verificando…</p>
+      <div class="linha-botoes">
+        <button type="button" id="btn-abrir-site" class="sec">Abrir Criar obrigação</button>
+        <button type="button" id="btn-atualizar-listas" class="sec">Atualizar listas do site</button>
+      </div>
+    </section>
+
+    <section class="cartao" aria-labelledby="t-pasta">
+      <h2 id="t-pasta">2. Pasta das guias</h2>
+      <p id="pasta-nome" class="status">Nenhuma pasta escolhida.</p>
+      <div class="linha-botoes">
+        <button type="button" id="btn-pasta">Selecionar pasta</button>
+        <button type="button" id="btn-permitir" class="sec" hidden>Permitir acesso à pasta</button>
+      </div>
+      <p class="dica">Os arquivos precisam terminar com o apelido do cliente: <code>PGDAS CELIA.pdf</code>, <code>FGTS 126.pdf</code>.</p>
+    </section>
+
+    <section class="cartao" aria-labelledby="t-config">
+      <h2 id="t-config">3. Dados do envio</h2>
+      <form id="form-config" novalidate>
+        <label for="cfg-departamento">Departamento</label>
+        <select id="cfg-departamento" required><option value="">Selecione…</option></select>
+
+        <label for="cfg-tipo">Tipo de obrigação</label>
+        <select id="cfg-tipo" required><option value="">Selecione…</option></select>
+
+        <label for="cfg-descricao">Descrição</label>
+        <input id="cfg-descricao" type="text" maxlength="150" required autocomplete="off" placeholder="Ex.: DAS {competencia}">
+        <p class="dica">Variáveis opcionais: <code>{apelido}</code> <code>{competencia}</code> <code>{vencimento}</code> <code>{tipo}</code> <code>{arquivo}</code></p>
+
+        <label for="cfg-competencia">Data de competência</label>
+        <input id="cfg-competencia" type="text" inputmode="numeric" maxlength="7" required autocomplete="off" placeholder="MM/AAAA">
+
+        <fieldset>
+          <legend>Usuário</legend>
+          <label class="opcao"><input type="radio" name="usuarioModo" value="manual"> Escolher manualmente</label>
+          <label class="opcao"><input type="radio" name="usuarioModo" value="primeiro"> Primeiro da lista</label>
+          <label class="opcao"><input type="radio" name="usuarioModo" value="ultimo"> Último da lista</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Aprovação</legend>
+          <label class="opcao"><input type="radio" name="aprovacao" value="manual"> Manual: reviso cada guia e clico em OK</label>
+          <label class="opcao"><input type="radio" name="aprovacao" value="automatica"> Automática: envia sem perguntar</label>
+        </fieldset>
+        <p id="cfg-erros" class="erro" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section class="cartao" aria-labelledby="t-arquivos">
+      <h2 id="t-arquivos">4. Conferência</h2>
+      <div class="linha-botoes">
+        <button type="button" id="btn-analisar">Analisar arquivos</button>
+      </div>
+      <p id="analise-resumo" class="status" role="status"></p>
+      <ul id="lista-arquivos" class="lista" aria-live="polite"></ul>
+    </section>
+
+    <section class="cartao" aria-labelledby="t-envio">
+      <h2 id="t-envio">5. Envio</h2>
+      <div class="linha-botoes">
+        <button type="button" id="btn-enviar" disabled>Iniciar envio</button>
+        <button type="button" id="btn-parar" class="perigo" hidden>Parar</button>
+      </div>
+      <div id="progresso" hidden>
+        <progress id="barra" max="1" value="0"></progress>
+        <p id="progresso-texto" class="status" role="status"></p>
+      </div>
+      <div id="aprovacao" class="aprovacao" hidden role="region" aria-label="Aprovação da guia atual">
+        <p id="aprovacao-titulo" class="forte"></p>
+        <ul id="aprovacao-avisos"></ul>
+        <p class="dica">Confira o formulário na página. Você também pode usar os botões que aparecem no rodapé do site.</p>
+        <div class="linha-botoes">
+          <button type="button" id="btn-ok">OK, enviar</button>
+          <button type="button" id="btn-pular" class="sec">Pular</button>
+        </div>
+      </div>
+      <div class="linha-botoes">
+        <button type="button" id="btn-relatorio" class="sec" hidden>Abrir relatório</button>
+        <button type="button" id="btn-historico" class="link">Relatórios anteriores</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="dlg-confirmar">
+    <form method="dialog">
+      <h2>Envio automático</h2>
+      <p id="dlg-texto"></p>
+      <div class="linha-botoes fim">
+        <button value="cancelar" class="sec">Cancelar</button>
+        <button value="ok" id="dlg-ok">Enviar agora</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

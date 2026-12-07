@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relatório de envio de guias</title>
+  <link rel="stylesheet" href="estilos/base.css">
+  <link rel="stylesheet" href="estilos/relatorio.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-in">
+      <div>
+        <h1 id="titulo">Relatório de envio de guias</h1>
+        <p id="subtitulo" class="sub"></p>
+      </div>
+      <nav class="acoes" aria-label="Ações do relatório">
+        <button type="button" id="btn-csv" class="sec">Exportar CSV</button>
+        <button type="button" id="btn-imprimir" class="sec">Imprimir / PDF</button>
+        <a id="lnk-lista" href="#" class="sec botao-link">Relatórios anteriores</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <section id="vazio" hidden class="bloco">
+      <h2>Relatórios anteriores</h2>
+      <p id="vazio-msg" class="dica"></p>
+      <ul id="lista-relatorios" class="lista-rel"></ul>
+    </section>
+
+    <div id="relatorio" hidden>
+      <p id="faixa-interrompido" class="faixa erro-faixa" role="alert" hidden></p>
+
+      <section class="cartoes" aria-label="Resumo">
+        <div class="cartao-num"><span class="num" id="n-total">0</span><span class="rot">PDFs analisados</span></div>
+        <div class="cartao-num ok"><span class="num" id="n-enviadas">0</span><span class="rot">Enviadas</span></div>
+        <div class="cartao-num erro"><span class="num" id="n-erros">0</span><span class="rot">Erro / verificar</span></div>
+        <div class="cartao-num aviso"><span class="num" id="n-nao">0</span><span class="rot">Não enviadas</span></div>
+        <div class="cartao-num"><span class="num" id="n-puladas">0</span><span class="rot">Puladas</span></div>
+        <div class="cartao-num ok"><span class="num" id="v-enviado">R$ 0,00</span><span class="rot">Valor enviado</span></div>
+        <div class="cartao-num aviso"><span class="num" id="v-pendente">R$ 0,00</span><span class="rot">Valor não enviado</span></div>
+      </section>
+
+      <section class="bloco" aria-labelledby="t-atencao">
+        <h2 id="t-atencao">Pontos de atenção</h2>
+        <ul id="atencao" class="atencao"></ul>
+      </section>
+
+      <div class="duas">
+        <section class="bloco" aria-labelledby="t-config">
+          <h2 id="t-config">Dados usados no envio</h2>
+          <dl id="config" class="config"></dl>
+        </section>
+        <section class="bloco" aria-labelledby="t-tipos">
+          <h2 id="t-tipos">Por tipo de guia</h2>
+          <div class="rolagem">
+            <table class="tabela compacta">
+              <thead><tr><th scope="col">Guia</th><th scope="col" class="n">Qtd.</th><th scope="col" class="n">Enviadas</th><th scope="col" class="n">Valor enviado</th></tr></thead>
+              <tbody id="por-tipo"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="bloco" aria-labelledby="t-empresas">
+        <h2 id="t-empresas">Por empresa</h2>
+        <div class="rolagem">
+          <table class="tabela compacta">
+            <thead><tr><th scope="col">Empresa</th><th scope="col" class="n">Guias</th><th scope="col" class="n">Enviadas</th><th scope="col" class="n">Valor enviado</th><th scope="col">Situação</th></tr></thead>
+            <tbody id="por-empresa"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="bloco" aria-labelledby="t-itens">
+        <div class="cab-itens">
+          <h2 id="t-itens">Guias</h2>
+          <div class="filtros">
+            <label for="f-status" class="vis-oculto">Filtrar por situação</label>
+            <select id="f-status">
+              <option value="">Todas as situações</option>
+              <option value="enviado">Enviadas</option>
+              <option value="erro">Erro</option>
+              <option value="indefinido">Verificar</option>
+              <option value="nao_enviado">Não enviadas</option>
+              <option value="pulado">Puladas</option>
+            </select>
+            <label for="f-busca" class="vis-oculto">Buscar</label>
+            <input id="f-busca" type="search" placeholder="Buscar arquivo ou empresa">
+          </div>
+        </div>
+        <table class="tabela itens">
+          <thead>
+            <tr>
+              <th scope="col">Arquivo</th><th scope="col">Empresa</th><th scope="col">Guia</th>
+              <th scope="col">Vencimento</th><th scope="col" class="n">Valor</th><th scope="col">Situação</th><th scope="col">Detalhes</th>
+            </tr>
+          </thead>
+          <tbody id="itens"></tbody>
+        </table>
+        <p id="sem-itens" class="dica" hidden>Nenhuma guia com esse filtro.</p>
+        <p id="ignorados" class="dica"></p>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="report.js"></script>
+</body>
+</html>
