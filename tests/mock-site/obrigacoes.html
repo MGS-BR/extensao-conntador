@@ -56,21 +56,32 @@ window.__envios = [];
 const $ = (id) => document.getElementById(id);
 let empresaEscolhida = null;
 
-// autocomplete (comportamento do plugin usado no site: keyup filtra, mousedown escolhe)
+// autocomplete (Pixabay autoComplete, como no site): keyup só busca quando o texto MUDA
+// (last_val), com atraso; mousedown escolhe. A lista de empresas chega ~1,2 s depois do
+// formulário — no site real ela chega ~0,7 s depois dos departamentos.
+let empresasCarregadas = false;
+setTimeout(() => { empresasCarregadas = true; }, 1200);
 const lista = document.createElement('div');
 lista.className = 'autocomplete-suggestions';
 document.body.append(lista);
+let lastVal = '';
 $('obrig0').addEventListener('keyup', () => {
-  const termo = $('obrig0').value.toLowerCase();
-  lista.replaceChildren();
-  if (!termo) { lista.style.display = 'none'; return; }
-  for (const e of EMPRESAS.filter((x) => x.toLowerCase().includes(termo))) {
-    const d = document.createElement('div');
-    d.className = 'autocomplete-suggestion obrig0';
-    d.textContent = '                    ' + e;
-    lista.append(d);
-  }
-  lista.style.display = lista.children.length ? 'block' : 'none';
+  const val = $('obrig0').value;
+  // como no site real: campo vazio também busca (lista todas) e a lista antiga fica até a nova chegar
+  if (val === lastVal) return;
+  lastVal = val;
+  setTimeout(() => {
+    const termo = val.toLowerCase();
+    const dados = empresasCarregadas ? EMPRESAS.filter((x) => x.toLowerCase().includes(termo)) : [];
+    lista.replaceChildren();
+    for (const e of dados) {
+      const d = document.createElement('div');
+      d.className = 'autocomplete-suggestion obrig0';
+      d.textContent = '\n                    ' + e;
+      lista.append(d);
+    }
+    lista.style.display = lista.children.length ? 'block' : 'none';
+  }, 150);
 });
 lista.addEventListener('mousedown', (ev) => {
   const s = ev.target.closest('.autocomplete-suggestion');

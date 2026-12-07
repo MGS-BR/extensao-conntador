@@ -107,20 +107,50 @@
   function listaSugestoesVisivel() {
     return [...document.querySelectorAll(SEL.sugestoes)].find((c) => getComputedStyle(c).display !== 'none' && c.children.length > 0);
   }
-  async function buscarSugestoes(termo) {
+  function digitarBusca(el, valor) {
+    definirValorNativo(el, valor);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Unidentified', keyCode: 0 }));
+  }
+
+  /** O autocomplete do site (Pixabay autoComplete) só busca quando o texto muda, e a lista de
+   *  empresas chega alguns instantes depois do formulário (medido: ~0,7 s após os departamentos).
+   *  Por isso a busca é repetida, alternando o texto, até aparecerem sugestões ou acabar o prazo. */
+  let listaEmpresasCarregada = false;
+  /** Só aceita a lista quando TODAS as sugestões contêm o termo: o campo vazio também dispara
+   *  uma busca (lista todas as empresas) e a lista anterior fica na tela até a nova chegar. */
+  function listaDoTermo(termo) {
+    const lista = listaSugestoesVisivel();
+    if (!lista) return null;
+    const alvo = norm(termo);
+    const semPontuacao = (t) => t.replace(/[.\-/]/g, '');
+    const contem = (s) => { const t = norm(s.textContent); return t.includes(alvo) || semPontuacao(t).includes(semPontuacao(alvo)); };
+    return [...lista.children].every(contem) ? lista : null;
+  }
+  async function tentarBusca(el, termo) {
+    digitarBusca(el, '');
+    await sleep(60);
+    digitarBusca(el, termo);
+    return esperar(() => listaDoTermo(termo), 700, 50);
+  }
+  async function buscarSugestoes(termo, prazo = 12000) {
     const el = $(SEL.empresa);
     if (!el) throw erro('Campo Empresa não encontrado.');
     el.focus();
-    definirValorNativo(el, termo);
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Unidentified', keyCode: 0 }));
-    const lista = await esperar(listaSugestoesVisivel, 4000);
-    if (!lista) return [];
-    return [...lista.children].map((s) => limpar(s.textContent));
+    const fim = Date.now() + prazo;
+    while (Date.now() < fim) {
+      const lista = await tentarBusca(el, termo);
+      if (lista) { listaEmpresasCarregada = true; return [...lista.children].map((s) => limpar(s.textContent)); }
+      if (listaEmpresasCarregada) break; // lista do site já carregada: o apelido realmente não existe
+      // sonda: se uma busca ampla responder, a lista já chegou e a próxima tentativa é a definitiva
+      if (await tentarBusca(el, 'a') || await tentarBusca(el, '1')) listaEmpresasCarregada = true;
+    }
+    if (!listaEmpresasCarregada) throw erro('A lista de empresas do Contador Online não carregou. Recarregue a página e tente de novo.');
+    return [];
   }
   async function escolherEmpresa(apelido, textoEsperado) {
     const textos = await buscarSugestoes(apelido);
-    const lista = listaSugestoesVisivel();
+    const lista = listaDoTermo(apelido);
     const alvo = lista && [...lista.children].find((s) => limpar(s.textContent) === limpar(textoEsperado));
     if (!alvo) throw erro(`Empresa "${textoEsperado}" não apareceu na busca (${textos.length} sugestões).`);
     alvo.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
@@ -351,8 +381,7 @@
     'co:sugestoes': async ({ termo }) => {
       const textos = await buscarSugestoes(termo);
       const el = $(SEL.empresa);
-      definirValorNativo(el, '');
-      el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Unidentified', keyCode: 0 }));
+      digitarBusca(el, '');
       el.blur();
       return { textos };
     },

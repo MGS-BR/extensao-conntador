@@ -101,6 +101,8 @@ try {
   console.log('Conferência:', resumo);
   const itens = await painel.$$eval('#lista-arquivos .item', (ls) => ls.map((l) => l.innerText.replace(/\s+/g, ' ')));
   for (const i of itens) console.log('  -', i);
+  // regressão: a lista de empresas do site chega depois do formulário; nenhum apelido válido pode sumir
+  assert.deepEqual(itens.filter((t) => /não encontrado no Contador Online/.test(t)).map((t) => t.split(' ')[0] + ' ' + t.split(' ')[1]), ['DAS CLIENTEX.pdf']);
   assert.match(resumo, /8 PDF\(s\): 4 pronto\(s\), 0 para revisar, 4 não serão enviados/);
   assert.ok(itens.some((t) => /DAS 126\.pdf.*CNPJ\/CPF da guia \(24\.914\.415\/0001-39\) não é da empresa/.test(t)), 'CNPJ divergente bloqueado');
   assert.ok(itens.some((t) => /DAS CLIENTEX\.pdf.*não encontrado no Contador Online/.test(t)));
