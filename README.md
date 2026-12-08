@@ -9,7 +9,11 @@ Envia guias em PDF (DAS, DARF/INSS da DCTFWeb e FGTS Digital) de uma pasta do co
 2. **Nome dos arquivos**: o apelido do cliente é a **última palavra** do nome, separada por espaço:
    `PGDAS CELIA.pdf`, `FGTS 126.pdf`, `DAS MENSAL ROMERO.pdf`. Arquivos que não são PDF são ignorados.
 3. **Dados do envio** (escolhidos no painel): departamento, tipo de obrigação, descrição, competência (MM/AAAA),
-   usuário (manual, primeiro ou último da lista) e aprovação (manual ou automática).
+   usuário (manual, primeiro ou último da lista, ou pelo número no nome do arquivo) e aprovação (manual ou automática).
+   - **Usuário pelo nome do arquivo**: a palavra antes do apelido é a posição do usuário na lista do site
+     (`... NÚMERO APELIDO.pdf`). `PGDAS 2 ROMERO.pdf` escolhe o 2º usuário; `DAS 1 126.pdf`, o 1º. Aceita de 1 a 99
+     (`03` vale 3). Sem número válido a guia fica em **Revisar**: no modo manual a pessoa escolhe o usuário na
+     revisão; no automático ela não é enviada. Número maior que a lista do departamento vira **erro** e nada é enviado.
    A descrição aceita `{apelido}`, `{competencia}`, `{vencimento}`, `{tipo}` e `{arquivo}`.
 4. **Analisar arquivos**: lê cada PDF e procura cada apelido no próprio Contador Online.
    - **Não será enviado**: nome fora do padrão, apelido inexistente ou repetido em duas empresas, CNPJ/CPF da guia de
@@ -19,8 +23,11 @@ Envia guias em PDF (DAS, DARF/INSS da DCTFWeb e FGTS Digital) de uma pasta do co
    - **Avisos**: guia vencida ou vencendo em até 3 dias.
 5. **Envio**: para cada guia a extensão abre um formulário limpo, preenche, anexa o PDF e:
    - **Aprovação manual**: mostra uma barra no rodapé do site e no painel (**OK, enviar**, **Pular**, **Parar**).
+     A barra do site pode ser **arrastada** pela faixa azul do topo (mouse ou toque) ou movida com as setas do
+     teclado depois de clicar na faixa (Shift + seta anda mais). Ela nunca sai da janela, nem quando a janela
+     diminui. A posição fica salva para as próximas guias; **duplo clique** na faixa (ou Home) volta ao rodapé.
    - **Aprovação automática**: só envia guias sem nenhuma pendência; pede uma confirmação única antes de começar.
-     Exige o usuário preenchido pela extensão (primeiro ou último).
+     Exige o usuário preenchido pela extensão (primeiro, último ou pelo número no nome do arquivo).
    - Responde "Sim" à confirmação do site e lê o alerta "Arquivo enviado com sucesso".
    - Para sozinha depois de 3 falhas seguidas.
 6. **Relatório**: abre ao final (e fica em "Relatórios anteriores", os 30 mais recentes) com totais, valores enviados e
@@ -78,6 +85,8 @@ Capturas de tela e o CSV gerado ficam em `tests/saida/`.
   até ela carregar; só vale a lista desenhada depois da digitação e cujas sugestões contêm o apelido. A escolha
   final exige apelido **idêntico** ("51 " lista 151 e 51 → escolhe 51; "12 " lista 112 e 212 → não encontrado).
 - **Usuários**: a lista é recarregada logo após escolher o departamento; a escolha é feita depois que ela estabiliza.
+  Por isso o "número maior que a lista" só é acusado com a lista estável (no teste, o 4º usuário só existe na
+  segunda carga). A conferência mostra o número pedido; o nome do usuário aparece depois do preenchimento e no relatório.
 
 ## Limitações conhecidas
 

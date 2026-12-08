@@ -240,13 +240,15 @@
     let usuarioEscolhido = null;
     if (d.usuarioModo === 'primeiro' || d.usuarioModo === 'ultimo') {
       usuarioEscolhido = await escolherUsuario(d.usuarioModo);
+    } else if (d.usuarioModo === 'arquivo' && d.numeroUsuario) {
+      usuarioEscolhido = await escolherUsuario('numero', d.numeroUsuario);
     }
     return { usuarioEscolhido, campos: lerCampos() };
   }
 
   /** A lista de usuários é recarregada pelo site logo após escolher o departamento;
    *  espera ela parar de mudar, escolhe e confere se a escolha permaneceu. */
-  async function escolherUsuario(modo) {
+  async function escolherUsuario(modo, numero = 0) {
     for (let tentativa = 1; tentativa <= 4; tentativa++) {
       let assinatura = '';
       let estavelDesde = Date.now();
@@ -258,7 +260,12 @@
       }, 8000);
       const s = selectUsuario();
       if (!s || s.options.length < 2) break;
-      const indice = modo === 'primeiro' ? 1 : s.options.length - 1;
+      const total = s.options.length - 1; // a opção 0 é "Selecione um usuário"
+      if (modo === 'numero' && !(Number.isInteger(numero) && numero >= 1 && numero <= total)) {
+        // a lista já estabilizou: o número do arquivo não existe para este departamento
+        throw erro(`O nome do arquivo pede o usuário nº ${numero}, mas a lista do departamento tem ${total} usuário(s). Corrija o número no nome do arquivo.`);
+      }
+      const indice = modo === 'primeiro' ? 1 : modo === 'numero' ? numero : total;
       escolherOpcao(s, indice);
       await sleep(600);
       const confirmado = selectUsuario();
@@ -372,17 +379,47 @@
   }
 
   // ---- Barra de aprovação manual (Shadow DOM isolado do site) ----
+  // A barra pode ser arrastada pela faixa do topo (mouse, toque ou setas do teclado) para não cobrir
+  // botões do site. A posição fica salva e vale para as próximas guias; duplo clique na faixa volta
+  // ao lugar padrão (embaixo, no centro).
+  const CHAVE_POSICAO = 'barraPosicao';
+  const MARGEM = 8;
   let barra = null;
-  function fecharBarra() { barra?.remove(); barra = null; }
-  function abrirBarra({ titulo, avisos = [], exigeUsuario }) {
+  let soltarBarra = null;
+  function fecharBarra() { soltarBarra?.(); soltarBarra = null; barra?.remove(); barra = null; }
+
+  /** Mantém a barra inteira dentro da janela. */
+  function limitarPosicao(x, y, largura, altura) {
+    const maxX = Math.max(MARGEM, window.innerWidth - largura - MARGEM);
+    const maxY = Math.max(MARGEM, window.innerHeight - altura - MARGEM);
+    return { x: Math.round(Math.min(Math.max(x, MARGEM), maxX)), y: Math.round(Math.min(Math.max(y, MARGEM), maxY)) };
+  }
+  async function lerPosicao() {
+    try {
+      const p = (await chrome.storage.local.get(CHAVE_POSICAO))[CHAVE_POSICAO];
+      return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+    } catch (_) { return null; }
+  }
+  function salvarPosicao(p) { chrome.storage.local.set({ [CHAVE_POSICAO]: p }).catch(() => {}); }
+  function esquecerPosicao() { chrome.storage.local.remove(CHAVE_POSICAO).catch(() => {}); }
+
+  const ESTILO_PADRAO = 'position:fixed;z-index:2147483647;left:50%;bottom:16px;top:auto;transform:translateX(-50%);width:min(680px,calc(100vw - 24px));margin:0;';
+
+  async function abrirBarra({ titulo, avisos = [], exigeUsuario }) {
     fecharBarra();
-    barra = document.createElement('div');
-    barra.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:16px;transform:translateX(-50%);width:min(680px,calc(100vw - 24px));';
-    const raiz = barra.attachShadow({ mode: 'closed' });
+    const host = document.createElement('div');
+    barra = host;
+    host.style.cssText = ESTILO_PADRAO;
+    const raiz = host.attachShadow({ mode: 'closed' });
     const estilo = document.createElement('style');
     estilo.textContent = `
-      .caixa{font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-left:5px solid #1d4ed8;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:12px 14px}
-      .t{font-weight:600;margin:0 0 4px}
+      .caixa{font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-left:5px solid #1d4ed8;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:0 14px 12px;max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box}
+      .alca{display:flex;align-items:center;gap:8px;margin:0 -14px 8px;padding:6px 14px;background:#eff6ff;border-bottom:1px solid #dbeafe;border-radius:6px 10px 0 0;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;color:#1e3a8a;font-size:12px}
+      .alca:focus-visible{outline:3px solid #93c5fd;outline-offset:-3px}
+      .alca.arrastando{cursor:grabbing;background:#dbeafe}
+      .pega{font-size:16px;line-height:1;letter-spacing:-2px}
+      .alca span:last-child{margin-left:auto;color:#6b7280}
+      .t{font-weight:600;margin:0 0 4px;overflow-wrap:anywhere}
       ul{margin:4px 0 8px 18px;padding:0;color:#92400e}
       .acoes{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px}
       button{font:inherit;border-radius:8px;border:1px solid transparent;padding:8px 14px;cursor:pointer;min-height:36px}
@@ -390,11 +427,24 @@
       .pular{background:#fff;border-color:#d1d5db;color:#374151}
       .parar{background:#fff;border-color:#fecaca;color:#b91c1c}
       .dica{font-size:12px;color:#6b7280;margin:0}
-      button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}`;
+      button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+      @media (max-width:480px){.alca span:last-child{display:none}}`;
     const caixa = document.createElement('div');
     caixa.className = 'caixa';
     caixa.setAttribute('role', 'dialog');
     caixa.setAttribute('aria-label', 'Aprovação do envio');
+
+    const alca = document.createElement('div');
+    alca.className = 'alca';
+    alca.tabIndex = 0;
+    alca.title = 'Arraste para mover. Duplo clique volta ao lugar padrão.';
+    alca.setAttribute('aria-label', 'Mover a barra de aprovação: use as setas do teclado; Home volta ao lugar padrão');
+    const pega = document.createElement('span'); pega.className = 'pega'; pega.textContent = '⋮⋮'; pega.setAttribute('aria-hidden', 'true');
+    const rotulo = document.createElement('span'); rotulo.textContent = 'Arraste para mover';
+    const atalho = document.createElement('span'); atalho.textContent = 'duplo clique: posição padrão';
+    alca.append(pega, rotulo, atalho);
+    caixa.append(alca);
+
     const t = document.createElement('p'); t.className = 't'; t.textContent = titulo;
     caixa.append(t);
     if (avisos.length) {
@@ -412,14 +462,72 @@
     acoes.append(bParar, bPular, bOk);
     caixa.append(acoes);
     raiz.append(estilo, caixa);
-    document.body.append(barra);
+
+    // ---- posição
+    const salva = await lerPosicao();
+    if (barra !== host) return; // outra barra foi aberta (ou esta foi fechada) enquanto lia a posição
+    let posicao = null; // null = lugar padrão
+    const aplicar = (p, guardar) => {
+      const r = host.getBoundingClientRect();
+      posicao = limitarPosicao(p.x, p.y, r.width, r.height);
+      host.style.left = `${posicao.x}px`;
+      host.style.top = `${posicao.y}px`;
+      host.style.bottom = 'auto';
+      host.style.transform = 'none';
+      if (guardar) salvarPosicao(posicao);
+    };
+    const padrao = () => { posicao = null; host.style.cssText = ESTILO_PADRAO; esquecerPosicao(); };
+    document.body.append(host);
+    if (salva) aplicar(salva, false);
+
+    // arrastar com mouse/toque/caneta
+    let arraste = null;
+    alca.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      const r = host.getBoundingClientRect();
+      arraste = { id: ev.pointerId, dx: ev.clientX - r.left, dy: ev.clientY - r.top, moveu: false };
+      alca.setPointerCapture(ev.pointerId);
+      alca.classList.add('arrastando');
+      ev.preventDefault(); // não seleciona texto do site durante o arraste
+      alca.focus({ preventScroll: true }); // o preventDefault tira o foco do clique: setas passam a mover
+    });
+    alca.addEventListener('pointermove', (ev) => {
+      if (!arraste || ev.pointerId !== arraste.id) return;
+      arraste.moveu = true;
+      aplicar({ x: ev.clientX - arraste.dx, y: ev.clientY - arraste.dy }, false);
+    });
+    const terminar = (ev) => {
+      if (!arraste || ev.pointerId !== arraste.id) return;
+      if (arraste.moveu && posicao) salvarPosicao(posicao);
+      arraste = null;
+      alca.classList.remove('arrastando');
+    };
+    alca.addEventListener('pointerup', terminar);
+    alca.addEventListener('pointercancel', terminar);
+    alca.addEventListener('dblclick', padrao);
+    // teclado: setas movem 10 px (Shift: 50 px), Home volta ao padrão
+    alca.addEventListener('keydown', (ev) => {
+      const passo = ev.shiftKey ? 50 : 10;
+      const d = { ArrowLeft: [-passo, 0], ArrowRight: [passo, 0], ArrowUp: [0, -passo], ArrowDown: [0, passo] }[ev.key];
+      if (ev.key === 'Home') { padrao(); ev.preventDefault(); return; }
+      if (!d) return;
+      const r = host.getBoundingClientRect();
+      aplicar({ x: r.left + d[0], y: r.top + d[1] }, true);
+      ev.preventDefault();
+    });
+    // janela redimensionada: a barra não pode ficar fora da tela
+    const aoRedimensionar = () => { if (posicao) aplicar(posicao, false); };
+    window.addEventListener('resize', aoRedimensionar);
 
     const atualizar = () => { bOk.disabled = exigeUsuario && !lerCampos().usuario; };
     atualizar();
     const u = selectUsuario();
     u?.addEventListener('change', atualizar);
-    const decidir = (decisao) => {
+    soltarBarra = () => {
+      window.removeEventListener('resize', aoRedimensionar);
       u?.removeEventListener('change', atualizar);
+    };
+    const decidir = (decisao) => {
       fecharBarra();
       chrome.runtime.sendMessage({ tipo: 'co:decisao', decisao }).catch(() => {});
     };
@@ -449,7 +557,7 @@
     },
     'co:preencher': async (d) => preencher(d),
     'co:ler': async () => ({ campos: lerCampos() }),
-    'co:aprovar': async (d) => { abrirBarra(d); return { aberto: true }; },
+    'co:aprovar': async (d) => { await abrirBarra(d); return { aberto: true }; },
     'co:fecharBarra': async () => { fecharBarra(); return { fechado: true }; },
     'co:enviar': async () => enviar(),
   };

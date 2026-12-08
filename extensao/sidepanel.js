@@ -2,6 +2,7 @@ import * as pdfjs from './lib/pdf.min.mjs';
 import {
   lerNomeArquivo, lerGuia, escolherEmpresa, conferirDocumento, avaliarItem, validarConfig,
   montarDescricao, formatarValorBR, valorParaDigitos, chaveArquivo, LIMITE_TAMANHO_BYTES,
+  lerNumeroUsuario,
 } from './src/core.js';
 import { extrairTexto } from './src/pdf-texto.js';
 import * as db from './src/armazenamento.js';
@@ -258,6 +259,7 @@ function renderItem(item, atual = false) {
   const g = item.guia;
   const partes = [];
   if (item.empresaTexto) partes.push(item.empresaTexto);
+  if (item.numeroUsuario) partes.push(item.usuarioEscolhido ? `${item.numeroUsuario}º usuário: ${item.usuarioEscolhido}` : `${item.numeroUsuario}º usuário da lista`);
   if (g) {
     partes.push(g.tipoDescricao);
     if (g.vencimento) partes.push(`venc. ${g.vencimento}`);
@@ -329,6 +331,7 @@ async function analisar() {
       const item = {
         arquivo: entrada.name, entrada, tamanho: file.size, modificado: file.lastModified,
         nome, apelido: nome.apelido || '', guia: null, erroLeitura: null,
+        numeroUsuario: cfg.usuarioModo === 'arquivo' ? (lerNumeroUsuario(entrada.name).numero || null) : null,
         chave: chaveArquivo(entrada.name, file.size, file.lastModified),
         bloqueios: [], pendencias: [], avisos: [],
       };
@@ -482,6 +485,7 @@ async function enviarTodos() {
         textoEmpresa: item.empresa.texto,
         departamento: cfg.departamento,
         usuarioModo: cfg.usuarioModo,
+        numeroUsuario: item.numeroUsuario,
         tipo: cfg.tipo,
         descricao: montarDescricao(cfg.descricao, {
           arquivo: item.arquivo.replace(/\.pdf$/i, ''), apelido: item.apelido, competencia: cfg.competencia,
@@ -501,7 +505,8 @@ async function enviarTodos() {
       if (!automatica) {
         const titulo = `Guia ${n + 1} de ${enviaveis.length}: ${item.arquivo}`;
         const avisos = [...item.pendencias, ...item.avisos];
-        await falarCom(aba.id, 'co:aprovar', { titulo, avisos, exigeUsuario: cfg.usuarioModo === 'manual' }).catch(() => {});
+        await falarCom(aba.id, 'co:aprovar', { titulo, avisos, exigeUsuario: !item.usuarioEscolhido }).catch(() => {});
+        estado.exigeUsuario = !item.usuarioEscolhido;
         await chrome.tabs.update(aba.id, { active: true });
         decisao = await aguardarDecisao(titulo, avisos);
         await falarCom(aba.id, 'co:fecharBarra').catch(() => {});
@@ -558,7 +563,7 @@ function paraRelatorio(it) {
     guiaTipo: g.tipoDescricao || '', cnpjGuia: g.cnpj || '', periodoGuia: g.periodo || '', numeroDocumento: g.numeroDocumento || '',
     vencimento: g.vencimento || '', valor: g.valor ?? null, conferenciaDocumento: it.conferenciaDocumento || 'nao_verificado',
     status: r.status, mensagem: r.mensagem || '', bloqueios: it.bloqueios, pendencias: it.pendencias, avisos: it.avisos,
-    usuario: r.campos?.usuario || it.usuarioEscolhido || '', descricao: r.campos?.descricao || '',
+    usuario: r.campos?.usuario || it.usuarioEscolhido || '', numeroUsuario: it.numeroUsuario || null, descricao: r.campos?.descricao || '',
     valorEnviado: r.campos?.valor || '', vencimentoEnviado: r.campos?.vencimento || '', competenciaEnviada: r.campos?.competencia || '',
     emailsCopia: r.emailsCopia ?? null, horario: r.horario || '', duracaoMs: r.duracaoMs ?? null,
   };
@@ -579,7 +584,7 @@ el('btn-parar').addEventListener('click', () => {
   if (estado.decidir) estado.decidir('parar');
 });
 el('btn-ok').addEventListener('click', async () => {
-  if (lerFormulario().usuarioModo === 'manual') {
+  if (estado.exigeUsuario) {
     const aba = await abaDoSite();
     const r = aba && await falarCom(aba.id, 'co:ler').catch(() => null);
     if (!r?.campos?.usuario) { el('aprovacao-titulo').textContent = 'Escolha o usuário no formulário do site antes de enviar.'; return; }

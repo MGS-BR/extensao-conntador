@@ -47,6 +47,30 @@ export function lerNomeArquivo(nomeArquivo) {
   return { ok: true, extensao, apelido: normalizar(apelido), prefixo: partes.slice(0, -1).join(' ') };
 }
 
+/** Maior número de usuário aceito no nome do arquivo (nenhuma lista do site chega perto disso). */
+export const MAX_NUMERO_USUARIO = 99;
+
+/**
+ * Lê o número do usuário no nome do arquivo: a palavra imediatamente antes do apelido.
+ * Padrão: "... NUMERO-DO-USUARIO APELIDO.pdf". Ex.: "PGDAS 2 ROMERO.pdf" -> 2º usuário da lista.
+ * O número é a posição na lista do Contador Online (1 = primeiro), sem contar "Selecione um usuário".
+ */
+export function lerNumeroUsuario(nomeArquivo) {
+  const nome = lerNomeArquivo(nomeArquivo);
+  if (!nome.ok) return { ok: false, erro: nome.erro };
+  const partes = nome.prefixo.split(/\s+/).filter(Boolean);
+  const palavra = partes[partes.length - 1] || '';
+  const exemplo = `use "... NÚMERO ${nome.apelido}.pdf" (ex.: "PGDAS 2 ${nome.apelido}.pdf")`;
+  if (!/^\d+$/.test(palavra)) {
+    return { ok: false, erro: `Número do usuário ausente no nome do arquivo: ${exemplo}.` };
+  }
+  const numero = Number(palavra);
+  if (numero < 1 || numero > MAX_NUMERO_USUARIO) {
+    return { ok: false, erro: `Número do usuário inválido no nome do arquivo: "${palavra}" (use de 1 a ${MAX_NUMERO_USUARIO}).` };
+  }
+  return { ok: true, numero };
+}
+
 /** "1.318,20" -> 1318.2 ; retorna null se inválido. */
 export function lerValorBR(texto) {
   const t = String(texto ?? '').trim();
@@ -269,6 +293,8 @@ export function montarDescricao(modelo, dados) {
     .slice(0, 150); // limite do campo no site
 }
 
+export const MODOS_USUARIO = ['manual', 'primeiro', 'ultimo', 'arquivo'];
+
 /** Valida as configurações escolhidas no painel. Retorna lista de erros. */
 export function validarConfig(cfg) {
   const erros = [];
@@ -276,10 +302,10 @@ export function validarConfig(cfg) {
   if (!cfg.tipo) erros.push('Escolha o tipo de obrigação.');
   if (!String(cfg.descricao ?? '').trim()) erros.push('Informe a descrição.');
   if (!competenciaValida(cfg.competencia)) erros.push('Competência inválida: use MM/AAAA.');
-  if (!['manual', 'primeiro', 'ultimo'].includes(cfg.usuarioModo)) erros.push('Escolha como o usuário será selecionado.');
+  if (!MODOS_USUARIO.includes(cfg.usuarioModo)) erros.push('Escolha como o usuário será selecionado.');
   if (!['manual', 'automatica'].includes(cfg.aprovacao)) erros.push('Escolha o modo de aprovação.');
   if (cfg.aprovacao === 'automatica' && cfg.usuarioModo === 'manual') {
-    erros.push('Aprovação automática exige que o usuário seja preenchido pela extensão (primeiro ou último da lista).');
+    erros.push('Aprovação automática exige que o usuário seja preenchido pela extensão (primeiro, último ou pelo número no nome do arquivo).');
   }
   return erros;
 }
@@ -315,6 +341,12 @@ export function avaliarItem(item, cfg, hoje = new Date()) {
     if (t) pendencias.push(t);
   }
   if (item.duplicado) pendencias.push(`Arquivo já enviado em ${item.duplicado}.`);
+  // Sem número válido a extensão não sabe o usuário: no modo manual a pessoa escolhe na revisão,
+  // no automático a guia não é enviada.
+  if (cfg.usuarioModo === 'arquivo' && item.nome?.ok) {
+    const u = lerNumeroUsuario(item.arquivo);
+    if (!u.ok) pendencias.push(`${u.erro} Escolha o usuário na revisão ou corrija o nome.`);
+  }
   return { bloqueios, pendencias, avisos };
 }
 

@@ -7,7 +7,7 @@ import { extrairTexto } from '../extensao/src/pdf-texto.js';
 import {
   lerNomeArquivo, lerValorBR, formatarValorBR, valorParaDigitos, dataValida, competenciaValida, diasAteVencimento,
   lerGuia, conferirTipo, lerSugestaoEmpresa, escolherEmpresa, conferirDocumento, montarDescricao, validarConfig,
-  avaliarItem, gerarCSV, chaveArquivo, LIMITE_TAMANHO_BYTES,
+  avaliarItem, gerarCSV, chaveArquivo, LIMITE_TAMANHO_BYTES, lerNumeroUsuario, MAX_NUMERO_USUARIO,
 } from '../extensao/src/core.js';
 
 const FIX = path.join(import.meta.dirname, 'fixtures');
@@ -183,4 +183,61 @@ test('CSV: separador ; e proteção contra fórmulas', () => {
 test('chave de arquivo para detectar reenvio', () => {
   assert.equal(chaveArquivo('das celia.pdf', 10, 5), chaveArquivo('DAS CELIA.pdf', 10, 5));
   assert.notEqual(chaveArquivo('DAS CELIA.pdf', 10, 5), chaveArquivo('DAS CELIA.pdf', 11, 5));
+});
+
+test('número do usuário no nome do arquivo', () => {
+  const casos = {
+    'PGDAS 2 ROMERO.pdf': 2,
+    'PGDAS 1 CELIA.pdf': 1,
+    'DAS 10-2026 3 126.pdf': 3,      // apelido numérico: número é a palavra antes dele
+    '2 ROMERO.pdf': 2,               // só número e apelido
+    'FGTS  12   ROMERO.PDF': 12,     // espaços repetidos e extensão maiúscula
+    'INSS 02 ROMERO.pdf': 2,         // zero à esquerda
+    [`DAS ${MAX_NUMERO_USUARIO} ROMERO.pdf`]: MAX_NUMERO_USUARIO,
+  };
+  for (const [nome, n] of Object.entries(casos)) assert.deepEqual(lerNumeroUsuario(nome), { ok: true, numero: n }, nome);
+
+  const invalidos = {
+    'PGDAS ROMERO.pdf': /ausente/,           // sem número
+    'PGDAS 126.pdf': /ausente/,              // o 126 é o apelido, não o número
+    'DAS 2A ROMERO.pdf': /ausente/,          // não é só dígito
+    'DAS -1 ROMERO.pdf': /ausente/,
+    'DAS 1,5 ROMERO.pdf': /ausente/,
+    'DAS 0 ROMERO.pdf': /inválido.*"0"/,
+    'DAS 00 ROMERO.pdf': /inválido/,
+    [`DAS ${MAX_NUMERO_USUARIO + 1} ROMERO.pdf`]: /inválido/,
+    'DAS 2026 ROMERO.pdf': /inválido/,       // ano no lugar do número
+    'DAS 2 ROMERO.txt': /Não é um arquivo PDF/,
+    'ROMERO.pdf': /Nome sem apelido/,
+  };
+  for (const [nome, re] of Object.entries(invalidos)) {
+    const r = lerNumeroUsuario(nome);
+    assert.equal(r.ok, false, nome);
+    assert.match(r.erro, re, nome);
+  }
+  // o apelido continua sendo a última palavra
+  assert.equal(lerNomeArquivo('PGDAS 2 ROMERO.pdf').apelido, 'ROMERO');
+  // a mensagem ensina o padrão com o próprio apelido
+  assert.match(lerNumeroUsuario('PGDAS CELIA.pdf').erro, /"PGDAS 2 CELIA\.pdf"/);
+});
+
+test('modo de usuário pelo nome do arquivo: configuração e avaliação', () => {
+  const base = { departamento: 'G5', tipo: 'DAS', descricao: 'x', competencia: '10/2026', usuarioModo: 'arquivo', aprovacao: 'automatica' };
+  assert.deepEqual(validarConfig(base), [], 'automática permitida: a extensão preenche o usuário');
+  assert.ok(validarConfig({ ...base, usuarioModo: 'outro' }).some((e) => /usuário será selecionado/.test(e)));
+
+  const hoje = new Date(2026, 10, 1);
+  const item = (arquivo) => ({ arquivo, nome: lerNomeArquivo(arquivo), tamanho: 10 });
+  assert.deepEqual(avaliarItem(item('DAS 2 ROMERO.pdf'), base, hoje).pendencias, []);
+  const sem = avaliarItem(item('DAS ROMERO.pdf'), base, hoje);
+  assert.equal(sem.bloqueios.length, 0, 'sem número não bloqueia: no manual a pessoa escolhe na revisão');
+  assert.ok(sem.pendencias.some((p) => /Número do usuário ausente.*Escolha o usuário na revisão/.test(p)));
+  // nos outros modos o número no nome é ignorado
+  for (const modo of ['manual', 'primeiro', 'ultimo']) {
+    assert.deepEqual(avaliarItem(item('DAS ROMERO.pdf'), { ...base, usuarioModo: modo }, hoje).pendencias, [], modo);
+  }
+  // nome inválido: só o bloqueio do nome, sem pendência duplicada
+  const ruim = avaliarItem(item('SEMAPELIDO.pdf'), base, hoje);
+  assert.equal(ruim.bloqueios.length, 1);
+  assert.equal(ruim.pendencias.length, 0);
 });

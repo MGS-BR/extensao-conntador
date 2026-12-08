@@ -55,7 +55,7 @@ function renderItens() {
     for (const a of i.avisos || []) ul.append(novo('li', { class: 'a', text: a }));
     if (ul.children.length) det.append(ul);
     const extras = [];
-    if (i.usuario) extras.push(`Usuário: ${i.usuario}`);
+    if (i.usuario) extras.push(`Usuário: ${i.usuario}${i.numeroUsuario ? ` (nº ${i.numeroUsuario} do arquivo)` : ''}`);
     if (i.emailsCopia != null) extras.push(`${i.emailsCopia} e-mail(s) de cópia`);
     if (i.horario) extras.push(new Date(i.horario).toLocaleTimeString('pt-BR'));
     if (extras.length) det.append(novo('span', { class: 'mini', text: extras.join(' · ') }));
@@ -146,6 +146,7 @@ function exportarCSV() {
     { titulo: 'Pendências', valor: (i) => (i.pendencias || []).join(' | ') },
     { titulo: 'Avisos', valor: (i) => (i.avisos || []).join(' | ') },
     { titulo: 'Usuário', valor: (i) => i.usuario },
+    { titulo: 'Nº do usuário no arquivo', valor: (i) => i.numeroUsuario ?? '' },
     { titulo: 'Descrição enviada', valor: (i) => i.descricao },
     { titulo: 'Competência enviada', valor: (i) => i.competenciaEnviada },
     { titulo: 'E-mails de cópia', valor: (i) => i.emailsCopia },

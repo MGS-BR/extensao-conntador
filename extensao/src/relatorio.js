@@ -10,7 +10,7 @@ export const STATUS = {
 };
 
 export const NOMES_CONFIG = {
-  usuarioModo: { manual: 'Escolhido manualmente', primeiro: 'Primeiro da lista', ultimo: 'Último da lista' },
+  usuarioModo: { manual: 'Escolhido manualmente', primeiro: 'Primeiro da lista', ultimo: 'Último da lista', arquivo: 'Pelo número no nome do arquivo' },
   aprovacao: { manual: 'Manual (revisão de cada guia)', automatica: 'Automática' },
 };
 
